@@ -1,0 +1,741 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ensinoclick— Sistema de Gestão Escolar</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Sora:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap"
+    rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+  <!-- SDK do Supabase via CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+
+<body>
+
+  <!-- ===================== TOAST DE NOTIFICAÇÕES ===================== -->
+  <div id="toast-container" class="toast-container"></div>
+
+  <!-- ===================== SPINNER GLOBAL ===================== -->
+  <div id="global-spinner" class="global-spinner hidden">
+    <div class="spinner-ring"></div>
+  </div>
+
+  <!-- ===================== VIEW: LOGIN ===================== -->
+  <div id="view-login" class="view view-login active">
+    <div class="login-bg">
+      <div class="login-orb login-orb-1"></div>
+      <div class="login-orb login-orb-2"></div>
+      <div class="login-orb login-orb-3"></div>
+    </div>
+    <div class="login-card">
+      <div class="login-logo">
+        <div class="logo-icon">
+          <svg width="28" height="28" viewBox="0 0 28 28" fill="none">
+            <path d="M14 2L4 7.5V14C4 19.52 8.4 24.7 14 26C19.6 24.7 24 19.52 24 14V7.5L14 2Z" fill="currentColor"
+              opacity="0.2" />
+            <path d="M14 2L4 7.5V14C4 19.52 8.4 24.7 14 26C19.6 24.7 24 19.52 24 14V7.5L14 2Z" stroke="currentColor"
+              stroke-width="1.5" stroke-linejoin="round" />
+            <path d="M10 14l3 3 5-5" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+              stroke-linejoin="round" />
+          </svg>
+        </div>
+        <span class="logo-text">Ensinoclick</span>
+      </div>
+      <h1 class="login-title">Bem-vindo de volta</h1>
+      <p class="login-subtitle">Entre com suas credenciais para acessar o sistema</p>
+      <form id="login-form" class="login-form">
+        <div class="field-group">
+          <label for="login-email">E-mail</label>
+          <div class="input-wrapper">
+            <svg class="input-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+              stroke-width="2">
+              <rect x="2" y="4" width="20" height="16" rx="2" />
+              <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" />
+            </svg>
+            <input type="email" id="login-email" placeholder="seu@email.com" required />
+          </div>
+        </div>
+        <div class="field-group">
+          <label for="login-password">Senha</label>
+          <div class="input-wrapper">
+            <svg class="input-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+              stroke-width="2">
+              <rect x="3" y="11" width="18" height="11" rx="2" />
+              <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+            </svg>
+            <input type="password" id="login-password" placeholder="••••••••" required />
+          </div>
+        </div>
+        <button type="submit" class="btn btn-primary btn-full" id="login-btn">
+          <span class="btn-text">Entrar</span>
+          <span class="btn-spinner hidden"></span>
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- ===================== VIEW: ADMIN ===================== -->
+  <div id="view-admin" class="view view-admin hidden">
+
+    <!-- Sidebar -->
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-header">
+        <div class="sidebar-logo">
+          <div class="logo-icon">
+            <svg width="22" height="22" viewBox="0 0 28 28" fill="none">
+              <path d="M14 2L4 7.5V14C4 19.52 8.4 24.7 14 26C19.6 24.7 24 19.52 24 14V7.5L14 2Z" fill="currentColor"
+                opacity="0.3" />
+              <path d="M14 2L4 7.5V14C4 19.52 8.4 24.7 14 26C19.6 24.7 24 19.52 24 14V7.5L14 2Z" stroke="currentColor"
+                stroke-width="1.5" stroke-linejoin="round" />
+              <path d="M10 14l3 3 5-5" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                stroke-linejoin="round" />
+            </svg>
+          </div>
+          <span class="sidebar-logo-text">EduManager</span>
+        </div>
+        <button class="sidebar-toggle" id="sidebar-toggle" aria-label="Fechar menu">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M18 6 6 18M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <nav class="sidebar-nav">
+        <div class="nav-section-label">Principal</div>
+        <button class="nav-item active" data-section="dashboard">
+          <svg class="nav-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+            stroke-width="2">
+            <rect x="3" y="3" width="7" height="7" rx="1" />
+            <rect x="14" y="3" width="7" height="7" rx="1" />
+            <rect x="3" y="14" width="7" height="7" rx="1" />
+            <rect x="14" y="14" width="7" height="7" rx="1" />
+          </svg>
+          <span>Dashboard</span>
+        </button>
+        <button class="nav-item" data-section="alunos">
+          <svg class="nav-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+            stroke-width="2">
+            <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+            <circle cx="9" cy="7" r="4" />
+            <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
+            <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+          </svg>
+          <span>Alunos</span>
+        </button>
+        <div class="nav-section-label">Gestão</div>
+        <button class="nav-item" data-section="cronograma">
+          <svg class="nav-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+            stroke-width="2">
+            <rect x="3" y="4" width="18" height="18" rx="2" />
+            <path d="M16 2v4M8 2v4M3 10h18" />
+          </svg>
+          <span>Cronograma</span>
+        </button>
+        <button class="nav-item" data-section="agenda">
+          <svg class="nav-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+            stroke-width="2">
+            <path d="M15 10l5 5-5 5" />
+            <path d="M4 4v7a4 4 0 0 0 4 4h11" />
+          </svg>
+          <span>Agenda Meet</span>
+        </button>
+        <button class="nav-item" data-section="financeiro">
+          <svg class="nav-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+            stroke-width="2">
+            <line x1="12" y1="1" x2="12" y2="23" />
+            <path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" />
+          </svg>
+          <span>Financeiro</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="sidebar-user" id="admin-user-info">
+          <div class="user-avatar" id="admin-avatar">A</div>
+          <div class="user-details">
+            <span class="user-name" id="admin-name">Administrador</span>
+            <span class="user-role">Admin</span>
+          </div>
+        </div>
+        <button class="btn-logout" id="admin-logout" title="Sair">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+            <polyline points="16 17 21 12 16 7" />
+            <line x1="21" y1="12" x2="9" y2="12" />
+          </svg>
+        </button>
+      </div>
+    </aside>
+
+    <!-- Overlay mobile -->
+    <div class="sidebar-overlay" id="sidebar-overlay"></div>
+
+    <!-- Conteúdo principal -->
+    <main class="main-content">
+      <header class="topbar">
+        <button class="menu-toggle" id="menu-toggle" aria-label="Abrir menu">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <line x1="3" y1="6" x2="21" y2="6" />
+            <line x1="3" y1="12" x2="21" y2="12" />
+            <line x1="3" y1="18" x2="21" y2="18" />
+          </svg>
+        </button>
+        <div class="topbar-info">
+          <h2 class="page-title" id="page-title">Dashboard</h2>
+          <span class="page-date" id="page-date"></span>
+        </div>
+      </header>
+
+      <!-- === SEÇÃO: DASHBOARD === -->
+      <section id="section-dashboard" class="content-section active">
+        <div class="kpi-grid">
+          <div class="kpi-card">
+            <div class="kpi-icon kpi-icon-blue">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+                <circle cx="9" cy="7" r="4" />
+                <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
+                <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+              </svg>
+            </div>
+            <div class="kpi-info">
+              <span class="kpi-label">Total de Alunos</span>
+              <span class="kpi-value" id="kpi-total-alunos">—</span>
+            </div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-icon kpi-icon-purple">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M15 10l5 5-5 5" />
+                <path d="M4 4v7a4 4 0 0 0 4 4h11" />
+              </svg>
+            </div>
+            <div class="kpi-info">
+              <span class="kpi-label">Aulas Hoje</span>
+              <span class="kpi-value" id="kpi-aulas-hoje">—</span>
+            </div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-icon kpi-icon-yellow">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <circle cx="12" cy="12" r="10" />
+                <line x1="12" y1="8" x2="12" y2="12" />
+                <line x1="12" y1="16" x2="12.01" y2="16" />
+              </svg>
+            </div>
+            <div class="kpi-info">
+              <span class="kpi-label">Pgto. Pendente</span>
+              <span class="kpi-value" id="kpi-pendentes">—</span>
+            </div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-icon kpi-icon-red">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" />
+                <line x1="12" y1="9" x2="12" y2="13" />
+                <line x1="12" y1="17" x2="12.01" y2="17" />
+              </svg>
+            </div>
+            <div class="kpi-info">
+              <span class="kpi-label">Pgto. Vencido</span>
+              <span class="kpi-value" id="kpi-vencidos">—</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="dashboard-grid">
+          <div class="card">
+            <div class="card-header">
+              <h3 class="card-title">Próximas Aulas</h3>
+              <button class="btn btn-sm btn-outline" onclick="adminGoTo('agenda')">Ver todas</button>
+            </div>
+            <div id="dashboard-proximas-aulas" class="list-empty-state">Carregando...</div>
+          </div>
+          <div class="card">
+            <div class="card-header">
+              <h3 class="card-title">Cobranças Recentes</h3>
+              <button class="btn btn-sm btn-outline" onclick="adminGoTo('financeiro')">Ver todas</button>
+            </div>
+            <div id="dashboard-cobrancas" class="list-empty-state">Carregando...</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- === SEÇÃO: ALUNOS === -->
+      <section id="section-alunos" class="content-section hidden">
+        <div class="section-actions">
+          <div class="search-wrapper">
+            <svg class="search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+              stroke-width="2">
+              <circle cx="11" cy="11" r="8" />
+              <path d="m21 21-4.35-4.35" />
+            </svg>
+            <input type="text" id="search-alunos" placeholder="Buscar aluno..." class="search-input" />
+          </div>
+          <button class="btn btn-primary" id="btn-novo-aluno">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <line x1="12" y1="5" x2="12" y2="19" />
+              <line x1="5" y1="12" x2="19" y2="12" />
+            </svg>
+            Novo Aluno
+          </button>
+        </div>
+        <div class="card">
+          <div class="table-wrapper">
+            <table class="data-table" id="table-alunos">
+              <thead>
+                <tr>
+                  <th>Aluno</th>
+                  <th>E-mail</th>
+                  <th>Perfil</th>
+                  <th>Status Financeiro</th>
+                  <th>Ações</th>
+                </tr>
+              </thead>
+              <tbody id="tbody-alunos">
+                <tr>
+                  <td colspan="5" class="table-loading">Carregando alunos...</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- === SEÇÃO: CRONOGRAMA === -->
+      <section id="section-cronograma" class="content-section hidden">
+        <div class="section-actions">
+          <div class="field-group" style="margin:0;min-width:220px">
+            <select id="select-aluno-cronograma" class="form-select">
+              <option value="">— Selecionar aluno —</option>
+            </select>
+          </div>
+          <button class="btn btn-primary" id="btn-nova-tarefa" disabled>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <line x1="12" y1="5" x2="12" y2="19" />
+              <line x1="5" y1="12" x2="19" y2="12" />
+            </svg>
+            Nova Tarefa
+          </button>
+        </div>
+        <div id="cronograma-container">
+          <div class="empty-state">
+            <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+              <rect x="3" y="4" width="18" height="18" rx="2" />
+              <path d="M16 2v4M8 2v4M3 10h18" />
+            </svg>
+            <p>Selecione um aluno para ver o cronograma</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- === SEÇÃO: AGENDA MEET === -->
+      <section id="section-agenda" class="content-section hidden">
+        <div class="section-actions">
+          <h3 class="section-subtitle">Agendamentos de Aulas</h3>
+          <button class="btn btn-primary" id="btn-novo-agendamento">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <line x1="12" y1="5" x2="12" y2="19" />
+              <line x1="5" y1="12" x2="19" y2="12" />
+            </svg>
+            Novo Agendamento
+          </button>
+        </div>
+        <div class="card">
+          <div class="table-wrapper">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Aluno</th>
+                  <th>Professor</th>
+                  <th>Data / Hora</th>
+                  <th>Conteúdo</th>
+                  <th>Link</th>
+                  <th>Ações</th>
+                </tr>
+              </thead>
+              <tbody id="tbody-agenda">
+                <tr>
+                  <td colspan="6" class="table-loading">Carregando agendamentos...</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- === SEÇÃO: FINANCEIRO === -->
+      <section id="section-financeiro" class="content-section hidden">
+        <div class="section-actions">
+          <div class="fin-summary" id="fin-summary"></div>
+          <button class="btn btn-primary" id="btn-nova-cobranca">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <line x1="12" y1="5" x2="12" y2="19" />
+              <line x1="5" y1="12" x2="19" y2="12" />
+            </svg>
+            Nova Cobrança
+          </button>
+        </div>
+        <div class="card">
+          <div class="table-wrapper">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Aluno</th>
+                  <th>Valor</th>
+                  <th>Vencimento</th>
+                  <th>Status</th>
+                  <th>Ações</th>
+                </tr>
+              </thead>
+              <tbody id="tbody-financeiro">
+                <tr>
+                  <td colspan="5" class="table-loading">Carregando cobranças...</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- ===================== VIEW: ALUNO ===================== -->
+  <div id="view-aluno" class="view view-aluno hidden">
+    <header class="aluno-header">
+      <div class="aluno-header-left">
+        <div class="sidebar-logo">
+          <div class="logo-icon">
+            <svg width="20" height="20" viewBox="0 0 28 28" fill="none">
+              <path d="M14 2L4 7.5V14C4 19.52 8.4 24.7 14 26C19.6 24.7 24 19.52 24 14V7.5L14 2Z" fill="currentColor"
+                opacity="0.3" />
+              <path d="M14 2L4 7.5V14C4 19.52 8.4 24.7 14 26C19.6 24.7 24 19.52 24 14V7.5L14 2Z" stroke="currentColor"
+                stroke-width="1.5" stroke-linejoin="round" />
+              <path d="M10 14l3 3 5-5" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                stroke-linejoin="round" />
+            </svg>
+          </div>
+          <span class="sidebar-logo-text">EduManager</span>
+        </div>
+      </div>
+      <nav class="aluno-nav">
+        <button class="aluno-nav-item active" data-aluno-section="meu-cronograma">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <rect x="3" y="4" width="18" height="18" rx="2" />
+            <path d="M16 2v4M8 2v4M3 10h18" />
+          </svg>
+          Cronograma
+        </button>
+        <button class="aluno-nav-item" data-aluno-section="minha-agenda">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M15 10l5 5-5 5" />
+            <path d="M4 4v7a4 4 0 0 0 4 4h11" />
+          </svg>
+          Aulas
+        </button>
+        <button class="aluno-nav-item" data-aluno-section="meu-financeiro">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <line x1="12" y1="1" x2="12" y2="23" />
+            <path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" />
+          </svg>
+          Financeiro
+        </button>
+      </nav>
+      <div class="aluno-header-right">
+        <div class="aluno-user-info">
+          <div class="user-avatar" id="aluno-avatar">A</div>
+          <span class="user-name" id="aluno-name">Aluno</span>
+        </div>
+        <button class="btn-logout" id="aluno-logout" title="Sair">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+            <polyline points="16 17 21 12 16 7" />
+            <line x1="21" y1="12" x2="9" y2="12" />
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <main class="aluno-main">
+
+      <!-- Cronograma do aluno -->
+      <section id="aluno-section-meu-cronograma" class="aluno-section active">
+        <div class="aluno-section-header">
+          <h2>Meu Cronograma</h2>
+          <p class="aluno-section-desc">Suas tarefas da semana</p>
+        </div>
+        <div id="aluno-cronograma-container" class="dias-semana-grid">
+          <div class="table-loading">Carregando cronograma...</div>
+        </div>
+      </section>
+
+      <!-- Agenda de aulas do aluno -->
+      <section id="aluno-section-minha-agenda" class="aluno-section hidden">
+        <div class="aluno-section-header">
+          <h2>Minhas Aulas</h2>
+          <p class="aluno-section-desc">Próximas aulas agendadas</p>
+        </div>
+        <div id="aluno-agenda-proximas" class="aulas-list"></div>
+        <h3 class="subsection-title">Aulas Anteriores</h3>
+        <div id="aluno-agenda-passadas" class="aulas-list aulas-passadas"></div>
+      </section>
+
+      <!-- Financeiro do aluno -->
+      <section id="aluno-section-meu-financeiro" class="aluno-section hidden">
+        <div class="aluno-section-header">
+          <h2>Meu Financeiro</h2>
+          <p class="aluno-section-desc">Histórico de cobranças</p>
+        </div>
+        <div id="aluno-financeiro-container" class="cobrancas-list">
+          <div class="table-loading">Carregando cobranças...</div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- ===================== MODAIS ===================== -->
+
+  <!-- Modal: Criar/Editar Aluno -->
+  <div id="modal-aluno" class="modal-overlay hidden">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 id="modal-aluno-title">Novo Aluno</h3>
+        <button class="modal-close" data-close="modal-aluno">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M18 6 6 18M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+      <form id="form-aluno" class="modal-form">
+        <input type="hidden" id="aluno-id" />
+        <div class="form-row">
+          <div class="field-group">
+            <label for="aluno-nome">Nome completo *</label>
+            <input type="text" id="aluno-nome" placeholder="Nome do aluno" required />
+          </div>
+          <div class="field-group">
+            <label for="aluno-email">E-mail *</label>
+            <input type="email" id="aluno-email" placeholder="email@exemplo.com" required />
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="field-group">
+            <label for="aluno-senha">Senha <span id="senha-hint" class="field-hint">(obrigatório para novo
+                usuário)</span></label>
+            <input type="password" id="aluno-senha" placeholder="Mínimo 6 caracteres" />
+          </div>
+          <div class="field-group">
+            <label for="aluno-role">Perfil *</label>
+            <select id="aluno-role" required>
+              <option value="aluno">Aluno</option>
+              <option value="professor">Professor</option>
+              <option value="admin">Administrador</option>
+            </select>
+          </div>
+        </div>
+        <div class="field-group">
+          <label for="aluno-avatar">Avatar (Arquivo)</label>
+          <input type="file" id="aluno-avatar" accept="image/*" />
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-outline" data-close="modal-aluno">Cancelar</button>
+          <button type="submit" class="btn btn-primary">Salvar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Criar/Editar Tarefa -->
+  <div id="modal-tarefa" class="modal-overlay hidden">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 id="modal-tarefa-title">Nova Tarefa</h3>
+        <button class="modal-close" data-close="modal-tarefa">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M18 6 6 18M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+      <form id="form-tarefa" class="modal-form">
+        <input type="hidden" id="tarefa-id" />
+        <div class="form-row">
+          <div class="field-group">
+            <label for="tarefa-dia">Dia da semana *</label>
+            <select id="tarefa-dia" required>
+              <option value="">— Selecione —</option>
+              <option value="Segunda-feira">Segunda-feira</option>
+              <option value="Terça-feira">Terça-feira</option>
+              <option value="Quarta-feira">Quarta-feira</option>
+              <option value="Quinta-feira">Quinta-feira</option>
+              <option value="Sexta-feira">Sexta-feira</option>
+              <option value="Sábado">Sábado</option>
+              <option value="Domingo">Domingo</option>
+            </select>
+          </div>
+        </div>
+        <div class="field-group">
+          <label for="tarefa-descricao">Descrição da tarefa *</label>
+          <textarea id="tarefa-descricao" placeholder="Descreva a tarefa..." rows="3" required></textarea>
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-outline" data-close="modal-tarefa">Cancelar</button>
+          <button type="submit" class="btn btn-primary">Salvar Tarefa</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Evidência de Tarefa (aluno) -->
+  <div id="modal-evidencia" class="modal-overlay hidden">
+    <div class="modal modal-sm">
+      <div class="modal-header">
+        <h3>Adicionar Evidência</h3>
+        <button class="modal-close" data-close="modal-evidencia">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M18 6 6 18M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+      <div class="modal-form">
+        <p class="modal-desc">Cole a URL da imagem que comprova a conclusão desta tarefa:</p>
+        <input type="hidden" id="evidencia-tarefa-id" />
+        <div class="field-group">
+          <label for="evidencia-file">Arquivo de Imagem</label>
+          <input type="file" id="evidencia-file" accept="image/*" />
+        </div>
+        <div id="evidencia-preview" class="evidencia-preview hidden">
+          <img id="evidencia-img" src="" alt="Preview" />
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-outline" data-close="modal-evidencia">Cancelar</button>
+          <button type="button" class="btn btn-primary" id="btn-salvar-evidencia">Concluir Tarefa</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Criar/Editar Agendamento -->
+  <div id="modal-agendamento" class="modal-overlay hidden">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 id="modal-agendamento-title">Novo Agendamento</h3>
+        <button class="modal-close" data-close="modal-agendamento">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M18 6 6 18M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+      <form id="form-agendamento" class="modal-form">
+        <input type="hidden" id="agendamento-id" />
+        <div class="form-row">
+          <div class="field-group">
+            <label for="agendamento-aluno">Aluno *</label>
+            <select id="agendamento-aluno" required>
+              <option value="">— Selecione —</option>
+            </select>
+          </div>
+          <div class="field-group">
+            <label for="agendamento-professor">Professor *</label>
+            <select id="agendamento-professor" required>
+              <option value="">— Selecione —</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="field-group">
+            <label for="agendamento-data">Data e Hora *</label>
+            <input type="datetime-local" id="agendamento-data" required />
+          </div>
+          <div class="field-group">
+            <label for="agendamento-link">Link do Meet</label>
+            <input type="url" id="agendamento-link" placeholder="https://meet.google.com/..." />
+          </div>
+        </div>
+        <div class="field-group">
+          <label for="agendamento-conteudo">Conteúdo Programado</label>
+          <textarea id="agendamento-conteudo" placeholder="Descreva o conteúdo da aula..." rows="3"></textarea>
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-outline" data-close="modal-agendamento">Cancelar</button>
+          <button type="submit" class="btn btn-primary">Salvar Agendamento</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Criar/Editar Cobrança -->
+  <div id="modal-cobranca" class="modal-overlay hidden">
+    <div class="modal modal-sm">
+      <div class="modal-header">
+        <h3 id="modal-cobranca-title">Nova Cobrança</h3>
+        <button class="modal-close" data-close="modal-cobranca">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M18 6 6 18M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+      <form id="form-cobranca" class="modal-form">
+        <input type="hidden" id="cobranca-id" />
+        <div class="field-group">
+          <label for="cobranca-aluno">Aluno *</label>
+          <select id="cobranca-aluno" required>
+            <option value="">— Selecione —</option>
+          </select>
+        </div>
+        <div class="form-row">
+          <div class="field-group">
+            <label for="cobranca-valor">Valor (R$) *</label>
+            <input type="number" id="cobranca-valor" placeholder="0,00" step="0.01" min="0" required />
+          </div>
+          <div class="field-group">
+            <label for="cobranca-vencimento">Data de Vencimento *</label>
+            <input type="date" id="cobranca-vencimento" required />
+          </div>
+        </div>
+        <div class="field-group" id="status-field" style="display:none">
+          <label for="cobranca-status">Status</label>
+          <select id="cobranca-status">
+            <option value="pendente">Pendente</option>
+            <option value="pago">Pago</option>
+            <option value="vencido">Vencido</option>
+          </select>
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-outline" data-close="modal-cobranca">Cancelar</button>
+          <button type="submit" class="btn btn-primary">Salvar Cobrança</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Confirmar exclusão -->
+  <div id="modal-confirm" class="modal-overlay hidden">
+    <div class="modal modal-sm">
+      <div class="modal-header">
+        <h3>Confirmar exclusão</h3>
+        <button class="modal-close" data-close="modal-confirm">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M18 6 6 18M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+      <div class="modal-form">
+        <p id="confirm-message" class="modal-desc">Tem certeza que deseja excluir este item?</p>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-outline" data-close="modal-confirm">Cancelar</button>
+          <button type="button" class="btn btn-danger" id="btn-confirm-delete">Excluir</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+
+</html>
