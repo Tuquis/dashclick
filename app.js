@@ -1364,3 +1364,73 @@ async function carregarFinanceiroAluno() {
 //  INICIALIZAÇÃO
 // ============================================================
 document.addEventListener('DOMContentLoaded', init);
+
+function restaurarTelaAoRetornar() {
+  try {
+    setLoading(false);
+
+    const spinner = document.getElementById('global-spinner');
+    if (spinner) spinner.classList.add('hidden');
+
+    const loginBtn = document.getElementById('login-btn');
+    if (loginBtn) loginBtn.disabled = false;
+
+    const btnText = loginBtn ? loginBtn.querySelector('.btn-text') : null;
+    const btnSpinner = loginBtn ? loginBtn.querySelector('.btn-spinner') : null;
+
+    if (btnText) btnText.classList.remove('hidden');
+    if (btnSpinner) btnSpinner.classList.add('hidden');
+
+    if (typeof closeSidebar === 'function') {
+      closeSidebar();
+    }
+
+    document.querySelectorAll('.modal-overlay').forEach((modal) => {
+      modal.classList.add('hidden');
+    });
+
+    if (currentProfile) {
+      if (currentProfile.role === 'admin' || currentProfile.role === 'professor') {
+        mostrarView('admin');
+      } else {
+        mostrarView('aluno');
+      }
+    }
+  } catch (err) {
+    const spinner = document.getElementById('global-spinner');
+    if (spinner) spinner.classList.add('hidden');
+  }
+}
+
+window.addEventListener('pageshow', function (event) {
+  if (event.persisted) {
+    restaurarTelaAoRetornar();
+  } else {
+    setTimeout(() => {
+      const spinner = document.getElementById('global-spinner');
+      if (spinner && !currentProfile) {
+        spinner.classList.add('hidden');
+      }
+    }, 0);
+  }
+});
+
+document.addEventListener('visibilitychange', function () {
+  if (document.visibilityState === 'visible') {
+    setTimeout(() => {
+      const spinner = document.getElementById('global-spinner');
+      if (spinner && !spinner.classList.contains('hidden') && currentProfile) {
+        restaurarTelaAoRetornar();
+      }
+    }, 80);
+  }
+});
+
+window.addEventListener('focus', function () {
+  setTimeout(() => {
+    const spinner = document.getElementById('global-spinner');
+    if (spinner && !spinner.classList.contains('hidden') && currentProfile) {
+      restaurarTelaAoRetornar();
+    }
+  }, 80);
+});
