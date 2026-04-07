@@ -595,6 +595,7 @@ async function salvarAluno(e) {
       // Criar — cria via Auth e insere na tabela usuarios
       if (!senha || senha.length < 6) {
         toast('A senha deve ter pelo menos 6 caracteres.', 'warning');
+        setLoading(false);
         return;
       }
 
@@ -620,7 +621,7 @@ async function salvarAluno(e) {
     }
 
     fecharModal('modal-aluno');
-    carregarAlunos();
+    await carregarAlunos();
   } catch (err) {
     toast('Erro: ' + (err.message || 'Operação falhou'), 'error');
   } finally {
@@ -796,7 +797,9 @@ function confirmarExclusaoTarefa(id) {
 // ============================================================
 
 async function carregarAgenda() {
-  document.getElementById('tbody-agenda').innerHTML = '<tr><td colspan="6" class="table-loading">Carregando...</td></tr>';
+  const tbody = document.getElementById('tbody-agenda');
+  if (!tbody) return;
+  tbody.innerHTML = '<tr><td colspan="6" class="table-loading">Carregando...</td></tr>';
 
   const { data, error } = await db
     .from('agenda_meet')
@@ -807,8 +810,6 @@ async function carregarAgenda() {
     toast('Erro ao carregar agenda: ' + error.message, 'error');
     return;
   }
-
-  const tbody = document.getElementById('tbody-agenda');
   if (!data || data.length === 0) {
     tbody.innerHTML = '<tr><td colspan="6" class="table-loading">Nenhum agendamento cadastrado.</td></tr>';
     return;
@@ -844,23 +845,35 @@ async function carregarAgenda() {
 
 /** Popula os selects de aluno e professor no modal de agendamento */
 async function popularSelectsAgendamento() {
-  const { data: alunos } = await db.from('usuarios').select('id, nome').eq('role', 'aluno').order('nome');
-  const { data: profs } = await db.from('usuarios').select('id, nome').eq('role', 'professor').order('nome');
+  try {
+    const { data: alunos } = await db.from('usuarios').select('id, nome').eq('role', 'aluno').order('nome');
+    const { data: profs } = await db.from('usuarios').select('id, nome').eq('role', 'professor').order('nome');
 
-  const selAluno = document.getElementById('agendamento-aluno');
-  const selProf = document.getElementById('agendamento-professor');
+    const selAluno = document.getElementById('agendamento-aluno');
+    const selProf = document.getElementById('agendamento-professor');
 
-  selAluno.innerHTML = '<option value="">— Selecione o aluno —</option>' +
-    (alunos || []).map(a => `<option value="${a.id}">${a.nome}</option>`).join('');
-  selProf.innerHTML = '<option value="">— Selecione o professor —</option>' +
-    (profs || []).map(p => `<option value="${p.id}">${p.nome}</option>`).join('');
+    // Preserva valor atual para edição
+    const valorAluno = selAluno.value;
+    const valorProf = selProf.value;
+
+    selAluno.innerHTML = '<option value="">— Selecione o aluno —</option>' +
+      (alunos || []).map(a => `<option value="${a.id}">${a.nome}</option>`).join('');
+    selProf.innerHTML = '<option value="">— Selecione o professor —</option>' +
+      (profs || []).map(p => `<option value="${p.id}">${p.nome}</option>`).join('');
+
+    // Restaura valores se estiver editando
+    if (valorAluno) selAluno.value = valorAluno;
+    if (valorProf) selProf.value = valorProf;
+  } catch (err) {
+    toast('Erro ao carregar alunos/professores: ' + err.message, 'error');
+  }
 }
 
-function abrirModalNovoAgendamento() {
+async function abrirModalNovoAgendamento() {
   document.getElementById('modal-agendamento-title').textContent = 'Novo Agendamento';
   document.getElementById('agendamento-id').value = '';
   document.getElementById('form-agendamento').reset();
-  popularSelectsAgendamento();
+  await popularSelectsAgendamento();
   abrirModal('modal-agendamento');
 }
 
@@ -868,12 +881,16 @@ async function abrirModalEditarAgendamento(id) {
   const { data, error } = await db.from('agenda_meet').select('*').eq('id', id).single();
   if (error || !data) { toast('Erro ao carregar agendamento.', 'error'); return; }
 
-  await popularSelectsAgendamento();
-
   document.getElementById('modal-agendamento-title').textContent = 'Editar Agendamento';
   document.getElementById('agendamento-id').value = data.id;
-  document.getElementById('agendamento-aluno').value = data.aluno_id;
-  document.getElementById('agendamento-professor').value = data.professor_id;
+
+  // Popula os selects primeiro
+  await popularSelectsAgendamento();
+
+  // Agora define os valores
+  document.getElementById('agendamento-aluno').value = data.aluno_id || '';
+  document.getElementById('agendamento-professor').value = data.professor_id || '';
+
   // Formata para datetime-local input
   const dt = new Date(data.data_aula);
   const dtLocal = new Date(dt.getTime() - dt.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
@@ -886,11 +903,25 @@ async function abrirModalEditarAgendamento(id) {
 async function salvarAgendamento(e) {
   e.preventDefault();
   const id = document.getElementById('agendamento-id').value;
+
+  // Validação manual para evitar que o spinner trave
+  const alunoId = document.getElementById('agendamento-aluno').value;
+  const professorId = document.getElementById('agendamento-professor').value;
+  const dataVal = document.getElementById('agendamento-data').value;
+
+  if (!alunoId) { toast('Selecione um aluno.', 'warning'); return; }
+  if (!professorId) { toast('Selecione um professor.', 'warning'); return; }
+  if (!dataVal) { toast('Informe a data e hora da aula.', 'warning'); return; }
+
+  const dataAula = new Date(dataVal);
+  if (isNaN(dataAula.getTime())) { toast('Data inválida.', 'warning'); return; }
+
+  const linkRaw = document.getElementById('agendamento-link').value.trim();
   const payload = {
-    aluno_id: document.getElementById('agendamento-aluno').value,
-    professor_id: document.getElementById('agendamento-professor').value,
-    data_aula: new Date(document.getElementById('agendamento-data').value).toISOString(),
-    link_meet: document.getElementById('agendamento-link').value.trim() || null,
+    aluno_id: alunoId,
+    professor_id: professorId,
+    data_aula: dataAula.toISOString(),
+    link_meet: linkRaw || null,
     conteudo_programado: document.getElementById('agendamento-conteudo').value.trim() || null
   };
 
@@ -906,9 +937,9 @@ async function salvarAgendamento(e) {
       toast('Agendamento criado!', 'success');
     }
     fecharModal('modal-agendamento');
-    carregarAgenda();
+    await carregarAgenda();
   } catch (err) {
-    toast('Erro ao salvar: ' + err.message, 'error');
+    toast('Erro ao salvar: ' + (err.message || 'Operação falhou'), 'error');
   } finally {
     setLoading(false);
   }
