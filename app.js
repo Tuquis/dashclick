@@ -14,8 +14,9 @@ let currentProfile = null;
 let confirmCallback = null;
 
 // FIX #1: flags que impedem dupla inicialização (getSession + onAuthStateChange)
-let adminInitialized   = false;
-let alunoInitialized   = false;
+let adminInitialized      = false;
+let alunoInitialized      = false;
+let professorInitialized  = false;
 
 // FIX #2: suprime onAuthStateChange durante criação de usuário pelo admin
 let suppressAuthChange = false;
@@ -136,6 +137,7 @@ function resetApp() {
   currentProfile     = null;
   adminInitialized   = false;
   alunoInitialized   = false;
+  professorInitialized = false;
   suppressAuthChange = false;
   setLoading(false);
   mostrarView('login');
@@ -160,8 +162,10 @@ async function carregarPerfil(user) {
 
     currentProfile = data;
 
-    if (data.role === 'admin' || data.role === 'professor') {
+    if (data.role === 'admin') {
       inicializarAdmin();
+    } else if (data.role === 'professor') {
+      inicializarProfessor();
     } else {
       inicializarAluno();
     }
@@ -340,22 +344,24 @@ function adminGoTo(section) {
   });
 
   const titulos = {
-    dashboard : 'Dashboard',
-    alunos    : 'Gestão de Alunos',
-    cronograma: 'Cronograma',
-    agenda    : 'Agenda Meet',
-    financeiro: 'Financeiro'
+    dashboard  : 'Dashboard',
+    alunos     : 'Gestão de Alunos',
+    cronograma : 'Cronograma',
+    agenda     : 'Agenda Meet',
+    financeiro : 'Financeiro',
+    desempenho : 'Desempenho Questões'
   };
   document.getElementById('page-title').textContent = titulos[section] || section;
 
   closeSidebar();
 
   switch (section) {
-    case 'dashboard' : carregarDashboard();    break;
-    case 'alunos'    : carregarAlunos();       break;
-    case 'cronograma': carregarSelectAlunos(); break;
-    case 'agenda'    : carregarAgenda();       break;
-    case 'financeiro': carregarFinanceiro();   break;
+    case 'dashboard'  : carregarDashboard();    break;
+    case 'alunos'     : carregarAlunos();       break;
+    case 'cronograma' : carregarSelectAlunos(); break;
+    case 'agenda'     : carregarAgenda();       break;
+    case 'financeiro' : carregarFinanceiro();   break;
+    case 'desempenho' : carregarDesempenho();   break;
   }
 }
 
@@ -1098,6 +1104,414 @@ function confirmarExclusaoCobranca(id) {
     }
   };
   abrirModal('modal-confirm');
+}
+
+// ============================================================
+//  DESEMPENHO QUESTÕES — ADMIN
+// ============================================================
+
+const SUPABASE_DASH_URL = 'https://xsljhzvutzffbpsaovcu.supabase.co/';
+const SUPABASE_DASH_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InhzbGpoenZ1dHpmZmJwc2FvdmN1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzA2NjAxNTMsImV4cCI6MjA4NjIzNjE1M30.vjOgpvmogdc_hLi3RzbbILzMUjT29o3hKEUoB5-ZbRw';
+const dbDash = supabase.createClient(SUPABASE_DASH_URL, SUPABASE_DASH_KEY);
+
+let dadosDesempenho = { perfis: [], desempenho: [] };
+let chartDesempModal = null;
+let chartDesempMain  = null;
+
+async function carregarDesempenho() {
+  try {
+    const filtroTempo = document.getElementById('filtro-tempo')?.value || '30';
+    document.getElementById('alunos-grid').innerHTML = '<p style="color:var(--gray-400)">Sincronizando dados...</p>';
+
+    const [resPerfis, resDesempenho] = await Promise.all([
+      dbDash.from('perfis').select('*').order('nome'),
+      dbDash.from('desempenho').select('*, questoes(disciplina)')
+    ]);
+
+    if (resPerfis.error) throw resPerfis.error;
+    if (resDesempenho.error) throw resDesempenho.error;
+
+    let perfis     = resPerfis.data    || [];
+    let desempenho = resDesempenho.data || [];
+
+    if (filtroTempo !== 'all') {
+      const limite = new Date();
+      limite.setDate(limite.getDate() - parseInt(filtroTempo));
+      desempenho = desempenho.filter(d => new Date(d.data_resposta) >= limite);
+    }
+
+    dadosDesempenho = { perfis, desempenho };
+    renderizarCardsDesempenho(perfis, desempenho);
+    renderizarGraficoTurmaDesempenho(desempenho);
+  } catch (err) {
+    toast('Erro ao carregar desempenho: ' + err.message, 'error');
+    document.getElementById('alunos-grid').innerHTML = '<p style="color:var(--gray-400)">Erro ao carregar.</p>';
+  }
+}
+
+function renderizarCardsDesempenho(perfis, desempenho) {
+  const grid = document.getElementById('alunos-grid');
+  grid.innerHTML = '';
+
+  if (!perfis.length) {
+    grid.innerHTML = '<p style="color:var(--gray-400)">Nenhum aluno encontrado.</p>';
+    return;
+  }
+
+  perfis.forEach(aluno => {
+    const historico = desempenho.filter(d => d.aluno_id === aluno.id);
+    const total     = historico.length;
+    const acertos   = historico.filter(x => x.acertou).length;
+    const taxa      = total > 0 ? Math.round((acertos / total) * 100) : 0;
+    const taxaColor = taxa >= 60 ? 'var(--green-400, #4ade80)' : 'var(--red-400, #f87171)';
+
+    const card = document.createElement('div');
+    card.className = 'kpi-card';
+    card.style.cssText = 'cursor:pointer;transition:all 0.2s';
+    card.innerHTML = `
+      <div onclick="abrirDetalhesDesempenho('${escapeHtml(aluno.id)}')" style="width:100%">
+        <div style="margin-bottom:12px">
+          <div style="font-weight:600;font-size:1rem;color:var(--gray-100)">${escapeHtml(aluno.nome || 'Sem Nome')}</div>
+          <div style="font-size:0.8rem;color:var(--gray-400);margin-top:2px">${escapeHtml(aluno.email || '')}</div>
+        </div>
+        <div style="display:flex;justify-content:space-between;background:var(--gray-800);padding:10px 14px;border-radius:10px">
+          <div style="text-align:center">
+            <div style="font-size:0.65rem;color:var(--gray-400);text-transform:uppercase;font-weight:700;margin-bottom:4px">Questões</div>
+            <div style="font-weight:700;color:var(--gray-100)">${total}</div>
+          </div>
+          <div style="text-align:center">
+            <div style="font-size:0.65rem;color:var(--gray-400);text-transform:uppercase;font-weight:700;margin-bottom:4px">Acerto</div>
+            <div style="font-weight:700;color:${taxaColor}">${taxa}%</div>
+          </div>
+        </div>
+      </div>`;
+    grid.appendChild(card);
+  });
+}
+
+function renderizarGraficoTurmaDesempenho(desempenho) {
+  const canvas = document.getElementById('main-turma-chart');
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
+  if (chartDesempMain) chartDesempMain.destroy();
+
+  const stats = {};
+  desempenho.forEach(d => {
+    const disc = d.questoes?.disciplina || 'Outras';
+    if (!stats[disc]) stats[disc] = { t: 0, a: 0 };
+    stats[disc].t++;
+    if (d.acertou) stats[disc].a++;
+  });
+
+  const labels = Object.keys(stats);
+  if (!labels.length) return;
+
+  chartDesempMain = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels,
+      datasets: [{
+        label: 'Taxa de Acerto por Matéria (%)',
+        data : labels.map(k => Math.round((stats[k].a / stats[k].t) * 100)),
+        backgroundColor: '#6f4fe3',
+        borderRadius: 8
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: { legend: { labels: { color: '#a0aec0' } } },
+      scales: {
+        x: { ticks: { color: '#a0aec0' }, grid: { color: '#2d3748' } },
+        y: { beginAtZero: true, max: 100, ticks: { color: '#a0aec0' }, grid: { color: '#2d3748' } }
+      }
+    }
+  });
+}
+
+function abrirDetalhesDesempenho(alunoId) {
+  const aluno = dadosDesempenho.perfis.find(p => p.id === alunoId);
+  const h     = dadosDesempenho.desempenho.filter(d => d.aluno_id === alunoId);
+  if (!aluno) return;
+
+  document.getElementById('md-nome').textContent  = aluno.nome  || 'Sem nome';
+  document.getElementById('md-email').textContent = aluno.email || '—';
+  document.getElementById('md-total').textContent = h.length;
+
+  const acertos  = h.filter(x => x.acertou).length;
+  const taxa     = h.length > 0 ? Math.round((acertos / h.length) * 100) : 0;
+  document.getElementById('md-taxa').textContent  = taxa + '%';
+
+  const tempoMedio = h.length > 0
+    ? Math.round(h.reduce((acc, c) => acc + (c.tempo_resposta_segundos || 0), 0) / h.length)
+    : 0;
+  document.getElementById('md-tempo').textContent = tempoMedio + 's';
+
+  document.getElementById('md-historico-lista').innerHTML = h.slice(-5).reverse().map(item => `
+    <div style="display:flex;justify-content:space-between;padding:10px;border-bottom:1px solid var(--gray-700);font-size:0.875rem">
+      <span style="color:var(--gray-300)">${escapeHtml(item.questoes?.disciplina || 'Questão')}</span>
+      <b style="color:${item.acertou ? 'var(--green-400,#4ade80)' : 'var(--red-400,#f87171)'}">${item.acertou ? 'Acertou' : 'Errou'}</b>
+    </div>`).join('');
+
+  renderizarHeatmapDesempenho(h);
+  renderizarGraficoModalDesempenho(h);
+
+  document.getElementById('modal-desemp-aluno').classList.remove('hidden');
+}
+
+function fecharModalDesempenho() {
+  document.getElementById('modal-desemp-aluno').classList.add('hidden');
+}
+
+function renderizarHeatmapDesempenho(historico) {
+  const container = document.getElementById('md-heatmap');
+  container.innerHTML = '';
+  const hoje = new Date();
+  const statsDias = {};
+
+  for (let i = 27; i >= 0; i--) {
+    const d = new Date();
+    d.setDate(hoje.getDate() - i);
+    statsDias[d.toLocaleDateString()] = 0;
+  }
+  historico.forEach(item => {
+    const ds = new Date(item.data_resposta).toLocaleDateString();
+    if (statsDias[ds] !== undefined) statsDias[ds]++;
+  });
+
+  const colors = ['#2d3748', '#c4b5fd', '#8b5cf6', '#6f4fe3', '#4a2fb3'];
+  Object.entries(statsDias).forEach(([data, qtd]) => {
+    let level = 0;
+    if (qtd > 0) level = 1;
+    if (qtd > 5) level = 2;
+    if (qtd > 10) level = 3;
+    if (qtd > 20) level = 4;
+    const div = document.createElement('div');
+    div.style.cssText = `width:28px;height:28px;border-radius:4px;background:${colors[level]};cursor:help;position:relative;flex-shrink:0`;
+    div.title = `${data}: ${qtd} questões`;
+    container.appendChild(div);
+  });
+}
+
+function renderizarGraficoModalDesempenho(historico) {
+  const canvas = document.getElementById('md-chart-pie');
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
+  if (chartDesempModal) chartDesempModal.destroy();
+
+  const acertos = historico.filter(x => x.acertou).length;
+  const erros   = historico.length - acertos;
+
+  chartDesempModal = new Chart(ctx, {
+    type: 'doughnut',
+    data: {
+      labels  : ['Acertos', 'Erros'],
+      datasets: [{ data: [acertos, erros], backgroundColor: ['#00c8a8', '#ff4d4d'] }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: { legend: { labels: { color: '#a0aec0' } } }
+    }
+  });
+}
+
+function abrirModalUsuarioDesempenho(alunoId = null) {
+  const form = document.getElementById('form-usuario-desemp');
+  form.reset();
+  document.getElementById('ud-id').value = '';
+  document.getElementById('ud-titulo').textContent = 'Adicionar Usuário';
+  document.getElementById('ud-btn-deletar').style.display = 'none';
+  document.getElementById('ud-senha-container').style.display = 'block';
+
+  if (alunoId) {
+    const user = dadosDesempenho.perfis.find(p => p.id === alunoId);
+    if (!user) return;
+    document.getElementById('ud-id').value    = user.id;
+    document.getElementById('ud-nome').value  = user.nome  || '';
+    document.getElementById('ud-email').value = user.email || '';
+    document.getElementById('ud-role').value  = user.role  || 'aluno';
+    document.getElementById('ud-titulo').textContent = 'Editar Usuário';
+    document.getElementById('ud-btn-deletar').style.display = 'inline-flex';
+    document.getElementById('ud-senha-container').style.display = 'none';
+  }
+
+  document.getElementById('modal-usuario-desemp').classList.remove('hidden');
+}
+
+function fecharModalUsuarioDesempenho() {
+  document.getElementById('modal-usuario-desemp').classList.add('hidden');
+}
+
+async function salvarUsuarioDesempenho(event) {
+  event.preventDefault();
+  const id    = document.getElementById('ud-id').value;
+  const nome  = document.getElementById('ud-nome').value;
+  const email = document.getElementById('ud-email').value;
+  const role  = document.getElementById('ud-role').value;
+  const senha = document.getElementById('ud-senha').value;
+
+  setLoading(true);
+  try {
+    if (id) {
+      const { error } = await dbDash.from('perfis').update({ nome, email, role }).eq('id', id);
+      if (error) throw error;
+      toast('Usuário atualizado!', 'success');
+    } else {
+      if (!senha || senha.length < 6) { toast('Senha deve ter mínimo 6 caracteres.', 'warning'); return; }
+      const { data: authData, error: authError } = await dbDash.auth.signUp({
+        email, password: senha, options: { data: { nome_completo: nome } }
+      });
+      if (authError) throw authError;
+      const { error: perfilError } = await dbDash.from('perfis').insert([{
+        id: authData.user.id, nome, email, role
+      }]);
+      if (perfilError) throw perfilError;
+      toast('Usuário criado com sucesso!', 'success');
+    }
+    fecharModalUsuarioDesempenho();
+    carregarDesempenho();
+  } catch (err) {
+    toast('Erro: ' + err.message, 'error');
+  } finally {
+    setLoading(false);
+  }
+}
+
+async function deletarUsuarioDesempenho() {
+  const id = document.getElementById('ud-id').value;
+  document.getElementById('confirm-message').textContent = 'Deseja realmente excluir este usuário do desempenho?';
+  confirmCallback = async () => {
+    setLoading(true);
+    try {
+      const { error } = await dbDash.from('perfis').delete().eq('id', id);
+      if (error) throw error;
+      toast('Usuário removido.', 'success');
+      fecharModalUsuarioDesempenho();
+      carregarDesempenho();
+    } catch (err) {
+      toast('Erro ao deletar: ' + err.message, 'error');
+    } finally {
+      setLoading(false);
+    }
+  };
+  fecharModalUsuarioDesempenho();
+  abrirModal('modal-confirm');
+}
+
+// ============================================================
+//  LÓGICA DO PROFESSOR
+// ============================================================
+
+function inicializarProfessor() {
+  mostrarView('professor');
+
+  if (professorInitialized) {
+    atualizarInfoProfessor();
+    professorGoTo('proximas');
+    return;
+  }
+  professorInitialized = true;
+
+  atualizarInfoProfessor();
+
+  document.querySelectorAll('[data-prof-section]').forEach(item => {
+    item.addEventListener('click', () => professorGoTo(item.dataset.profSection));
+  });
+
+  document.getElementById('professor-logout').addEventListener('click', fazerLogout);
+
+  professorGoTo('proximas');
+}
+
+function atualizarInfoProfessor() {
+  document.getElementById('professor-name').textContent = currentProfile.nome || 'Professor';
+  const profAvatar = document.getElementById('professor-avatar');
+  if (currentProfile.avatar_url) {
+    profAvatar.innerHTML = `<img src="${escapeHtml(currentProfile.avatar_url)}" alt="Avatar" onerror="this.parentElement.textContent='${escapeHtml(iniciais(currentProfile.nome))}'" />`;
+  } else {
+    profAvatar.textContent = iniciais(currentProfile.nome);
+  }
+}
+
+function professorGoTo(section) {
+  document.querySelectorAll('[data-prof-section]').forEach(item => {
+    item.classList.toggle('active', item.dataset.profSection === section);
+  });
+  document.querySelectorAll('#view-professor .aluno-section').forEach(sec => {
+    const isActive = sec.id === `prof-section-${section}`;
+    sec.classList.toggle('active', isActive);
+    sec.classList.toggle('hidden', !isActive);
+  });
+
+  switch (section) {
+    case 'proximas' : carregarAulasProfessor(true);  break;
+    case 'historico': carregarAulasProfessor(false); break;
+  }
+}
+
+async function carregarAulasProfessor(proximas) {
+  const divId = proximas ? 'prof-aulas-proximas' : 'prof-aulas-historico';
+  const div = document.getElementById(divId);
+  div.innerHTML = '<div class="table-loading">Carregando aulas...</div>';
+
+  try {
+    const agora = new Date();
+    let query = db
+      .from('agenda_meet')
+      .select('*, aluno:aluno_id(nome, avatar_url)')
+      .eq('professor_id', currentProfile.id)
+      .order('data_aula', { ascending: proximas });
+
+    if (proximas) {
+      query = query.gte('data_aula', agora.toISOString());
+    } else {
+      query = query.lt('data_aula', agora.toISOString());
+    }
+
+    const { data, error } = await query;
+    if (error) throw error;
+
+    if (!data || data.length === 0) {
+      div.innerHTML = `<div class="empty-state">
+        <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+          <rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>
+        </svg>
+        <p>${proximas ? 'Nenhuma aula agendada.' : 'Sem aulas anteriores.'}</p>
+      </div>`;
+      return;
+    }
+
+    div.innerHTML = data.map(a => {
+      const dt   = new Date(a.data_aula);
+      const dia  = dt.getDate().toString().padStart(2, '0');
+      const mes  = dt.toLocaleDateString('pt-BR', { month: 'short' }).replace('.', '');
+      const hora = dt.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+      const diaSemana = dt.toLocaleDateString('pt-BR', { weekday: 'long' });
+      return `
+        <div class="aula-card">
+          <div class="aula-date">
+            <span class="aula-day">${dia}</span>
+            <span class="aula-month">${escapeHtml(mes)}</span>
+          </div>
+          <div class="aula-info">
+            <div class="aula-professor" style="display:flex;align-items:center;gap:8px">
+              ${renderAvatar(a.aluno?.nome, a.aluno?.avatar_url, 'aluno-cell-avatar')}
+              <span>Aluno: <strong>${escapeHtml(a.aluno?.nome || '—')}</strong></span>
+            </div>
+            <div class="aula-conteudo">${escapeHtml(a.conteudo_programado || 'Aula sem descrição')}</div>
+            <div class="aula-hora">&#128336; ${hora} &nbsp;·&nbsp; ${escapeHtml(diaSemana)}</div>
+          </div>
+          ${a.link_meet ? `
+            <a href="${escapeHtml(a.link_meet)}" target="_blank" rel="noopener" class="btn btn-primary btn-sm">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+              Entrar
+            </a>` : ''}
+        </div>`;
+    }).join('');
+  } catch (err) {
+    toast('Erro ao carregar aulas: ' + err.message, 'error');
+  }
 }
 
 // ============================================================
