@@ -803,7 +803,7 @@ textarea {
 /* === KPI CARDS === */
 .kpi-grid {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(3, 1fr);
   gap: 16px;
 }
 
@@ -852,6 +852,16 @@ textarea {
 .kpi-icon-red {
   background: var(--red-100);
   color: var(--red-600);
+}
+
+.kpi-icon-green {
+  background: #D1FAE5;
+  color: #059669;
+}
+
+.kpi-icon-teal {
+  background: #CCFBF1;
+  color: #0D9488;
 }
 
 .kpi-info {
@@ -1758,7 +1768,7 @@ textarea {
 /* === RESPONSIVO === */
 @media (max-width: 1024px) {
   .kpi-grid {
-    grid-template-columns: repeat(2, 1fr);
+    grid-template-columns: repeat(3, 1fr);
   }
 
   .dashboard-grid {
@@ -1924,3 +1934,202 @@ textarea {
 .meet-link:hover {
   background: var(--purple-100);
 }
+
+/* === BOTÃO SAIR (PROFESSOR / TELA COM TEXTO) === */
+.btn-back-login {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: none;
+  border: 1px solid var(--gray-300);
+  cursor: pointer;
+  color: var(--gray-600);
+  padding: 7px 14px;
+  border-radius: var(--radius-sm);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  font-family: inherit;
+  transition: var(--transition);
+}
+
+.btn-back-login:hover {
+  background: var(--red-100);
+  color: var(--red-600);
+  border-color: var(--red-600);
+}
+/* === KPI CARD CLICÁVEL === */
+.kpi-card-clickable {
+  cursor: pointer;
+  position: relative;
+}
+.kpi-card-clickable:hover {
+  box-shadow: 0 0 0 2px var(--purple-500), var(--shadow);
+  transform: translateY(-2px);
+}
+.kpi-hint {
+  font-size: 0.68rem;
+  color: var(--purple-500);
+  font-weight: 500;
+  margin-top: 2px;
+}
+
+/* === SEÇÃO ATIVIDADES ADMIN === */
+.atividades-resumo-bar {
+  display: flex;
+  gap: 12px;
+  margin-bottom: 20px;
+  flex-wrap: wrap;
+}
+.ativ-resumo-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 18px;
+  border-radius: var(--radius);
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+.ativ-res-green  { background: #D1FAE5; color: #065F46; }
+.ativ-res-yellow { background: var(--yellow-100); color: #92400E; }
+.ativ-res-gray   { background: var(--gray-100); color: var(--gray-700); }
+
+.ativ-aluno-grupo {
+  border: 1px solid var(--gray-200);
+  border-radius: var(--radius);
+  margin-bottom: 16px;
+  overflow: hidden;
+}
+.ativ-aluno-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 20px;
+  background: var(--gray-50);
+  border-bottom: 1px solid var(--gray-200);
+  flex-wrap: wrap;
+}
+.ativ-aluno-nome {
+  font-weight: 600;
+  font-size: 0.9375rem;
+  color: var(--gray-900);
+  flex: 1;
+}
+.ativ-prog-label {
+  font-size: 0.8125rem;
+  color: var(--gray-500);
+  white-space: nowrap;
+}
+.ativ-prog-bar {
+  width: 120px;
+  height: 6px;
+  background: var(--gray-200);
+  border-radius: 999px;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+.ativ-prog-fill {
+  height: 100%;
+  background: var(--green-600);
+  border-radius: 999px;
+  transition: width 0.4s ease;
+}
+.ativ-tarefas-lista {
+  padding: 8px 0;
+}
+.ativ-tarefa-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 20px;
+  border-bottom: 1px solid var(--gray-100);
+  transition: background 0.15s;
+}
+.ativ-tarefa-item:last-child { border-bottom: none; }
+.ativ-tarefa-item:hover { background: var(--gray-50); }
+.ativ-tarefa-item.entregue .ativ-tarefa-status { color: var(--green-600); }
+.ativ-tarefa-item.pendente .ativ-tarefa-status { color: var(--yellow-600); }
+.ativ-tarefa-status {
+  width: 20px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.ativ-tarefa-info {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.ativ-tarefa-nome {
+  font-size: 0.875rem;
+  color: var(--gray-800);
+  font-weight: 500;
+}
+.ativ-tarefa-dia {
+  font-size: 0.75rem;
+  color: var(--gray-400);
+}
+.ativ-btn-download {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.75rem;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+/* === ATIVIDADES CARD (PROFESSOR / ALUNO) === */
+.atividades-anexadas-list {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 4px 0;
+}
+.ativ-card {
+  background: var(--white);
+  border: 1px solid var(--gray-200);
+  border-radius: var(--radius);
+  padding: 20px;
+  box-shadow: var(--shadow-sm);
+  transition: box-shadow 0.2s;
+}
+.ativ-card:hover { box-shadow: var(--shadow); }
+.ativ-card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+.ativ-card-titulo {
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--gray-900);
+  margin-bottom: 4px;
+}
+.ativ-card-meta {
+  font-size: 0.8125rem;
+  color: var(--gray-400);
+  margin-bottom: 6px;
+}
+.ativ-card-desc {
+  font-size: 0.875rem;
+  color: var(--gray-600);
+  line-height: 1.5;
+}
+.ativ-card-arquivo {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.ativ-img-preview {
+  max-width: 100%;
+  max-height: 280px;
+  object-fit: contain;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--gray-200);
+  cursor: pointer;
+  transition: opacity 0.2s;
+}
+.ativ-img-preview:hover { opacity: 0.85; }

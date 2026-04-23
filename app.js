@@ -139,6 +139,7 @@ function resetApp() {
   alunoInitialized   = false;
   professorInitialized = false;
   suppressAuthChange = false;
+  if (_agendaClockInterval) { clearInterval(_agendaClockInterval); _agendaClockInterval = null; }
   setLoading(false);
   mostrarView('login');
 }
@@ -297,6 +298,7 @@ function inicializarAdmin() {
   document.getElementById('evidencia-file').addEventListener('change', previewEvidencia);
 
   adminGoTo('dashboard');
+  iniciarRelogioAgenda();
 }
 
 function atualizarInfoAdmin() {
@@ -349,7 +351,8 @@ function adminGoTo(section) {
     cronograma : 'Cronograma',
     agenda     : 'Agenda Meet',
     financeiro : 'Financeiro',
-    desempenho : 'Desempenho Questões'
+    desempenho : 'Desempenho Questões',
+    atividades : 'Atividades Entregues'
   };
   document.getElementById('page-title').textContent = titulos[section] || section;
 
@@ -362,6 +365,7 @@ function adminGoTo(section) {
     case 'agenda'     : carregarAgenda();       break;
     case 'financeiro' : carregarFinanceiro();   break;
     case 'desempenho' : carregarDesempenho();   break;
+    case 'atividades' : carregarAtividades();   break;
   }
 }
 
@@ -397,6 +401,20 @@ async function carregarDashboard() {
       .gte('data_aula', inicioDia.toISOString())
       .lte('data_aula', fimDia.toISOString());
     document.getElementById('kpi-aulas-hoje').textContent = aulasHoje ?? '—';
+
+    // KPI: atividades entregues (tarefas concluídas com evidência)
+    const { count: atividadesEntregues } = await db
+      .from('cronogramas').select('*', { count: 'exact', head: true }).eq('concluido', true);
+    document.getElementById('kpi-atividades-entregues').textContent = atividadesEntregues ?? '—';
+
+    // KPI: aulas esta semana (próximos 7 dias)
+    const iniciaSemana = new Date(); iniciaSemana.setHours(0, 0, 0, 0);
+    const fimSemana    = new Date(); fimSemana.setDate(fimSemana.getDate() + 7); fimSemana.setHours(23, 59, 59, 999);
+    const { count: aulasSemana } = await db
+      .from('agenda_meet').select('*', { count: 'exact', head: true })
+      .gte('data_aula', iniciaSemana.toISOString())
+      .lte('data_aula', fimSemana.toISOString());
+    document.getElementById('kpi-aulas-semana').textContent = aulasSemana ?? '—';
 
     // KPI: financeiro (atualiza vencidos primeiro)
     await verificarVencimentos();
@@ -721,6 +739,10 @@ async function carregarCronogramaAdmin(alunoId) {
                     <div class="tarefa-evidencia">
                       <img src="${escapeHtml(t.foto_url)}" alt="Evidência" title="Clique para ampliar"
                         onclick="window.open('${escapeHtml(t.foto_url)}','_blank')" />
+                      <a href="${escapeHtml(t.foto_url)}" download target="_blank" class="btn btn-sm btn-outline" style="margin-top:6px;font-size:0.75rem">
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                        Salvar
+                      </a>
                     </div>` : ''}
                 </div>
                 <div class="tarefa-actions">
@@ -797,19 +819,39 @@ function confirmarExclusaoTarefa(id) {
 //  AGENDA MEET — ADMIN
 // ============================================================
 
+// Timer automático: remove aulas passadas do painel a cada minuto
+let _agendaClockInterval = null;
+function iniciarRelogioAgenda() {
+  if (_agendaClockInterval) return; // já rodando
+  _agendaClockInterval = setInterval(() => {
+    // Só atualiza se a seção agenda estiver visível
+    const secAgenda = document.getElementById('section-agenda');
+    if (secAgenda && secAgenda.classList.contains('active')) {
+      carregarAgenda();
+    }
+    // Também atualiza dashboard se estiver visível
+    const secDash = document.getElementById('section-dashboard');
+    if (secDash && secDash.classList.contains('active')) {
+      carregarDashboard();
+    }
+  }, 60000); // 60 segundos
+}
+
 async function carregarAgenda() {
   const tbody = document.getElementById('tbody-agenda');
   if (!tbody) return;
   tbody.innerHTML = '<tr><td colspan="6" class="table-loading">Carregando...</td></tr>';
   try {
+    const agora = new Date();
     const { data, error } = await db
       .from('agenda_meet')
       .select('*, aluno:aluno_id(nome, avatar_url), professor:professor_id(nome)')
-      .order('data_aula', { ascending: false });
+      .gte('data_aula', agora.toISOString())
+      .order('data_aula', { ascending: true });
     if (error) throw error;
 
     if (!data || data.length === 0) {
-      tbody.innerHTML = '<tr><td colspan="6" class="table-loading">Nenhum agendamento cadastrado.</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="6" class="table-loading">Nenhum agendamento futuro.</td></tr>';
       return;
     }
 
@@ -1107,8 +1149,272 @@ function confirmarExclusaoCobranca(id) {
 }
 
 // ============================================================
-//  DESEMPENHO QUESTÕES — ADMIN
+//  ATIVIDADES ENTREGUES — ADMIN
 // ============================================================
+
+async function carregarAtividades() {
+  const container = document.getElementById('atividades-container');
+  const resumoEl  = document.getElementById('atividades-resumo');
+  if (!container) return;
+  container.innerHTML = '<div class="table-loading">Carregando atividades...</div>';
+
+  try {
+    // Popular select de alunos no filtro
+    const selAluno = document.getElementById('filtro-atividades-aluno');
+    if (selAluno && selAluno.options.length <= 1) {
+      const { data: alunos } = await db.from('usuarios').select('id, nome').eq('role', 'aluno').order('nome');
+      (alunos || []).forEach(a => {
+        const opt = document.createElement('option');
+        opt.value = a.id;
+        opt.textContent = a.nome;
+        selAluno.appendChild(opt);
+      });
+    }
+
+    const filtroAlunoId = selAluno?.value || '';
+    const filtroStatus  = document.getElementById('filtro-atividades-status')?.value || '';
+
+    let query = db.from('cronogramas').select('*, aluno:aluno_id(nome, avatar_url)').order('aluno_id');
+    if (filtroAlunoId) query = query.eq('aluno_id', filtroAlunoId);
+    if (filtroStatus === 'entregues') query = query.eq('concluido', true);
+    if (filtroStatus === 'pendentes') query = query.eq('concluido', false);
+
+    const { data, error } = await query;
+    if (error) throw error;
+
+    const todas    = data || [];
+    const entregues = todas.filter(t => t.concluido);
+    const pendentes = todas.filter(t => !t.concluido);
+
+    // Resumo
+    if (resumoEl) {
+      resumoEl.innerHTML = `
+        <div class="ativ-resumo-item ativ-res-green">
+          <strong>${entregues.length}</strong> entregues
+        </div>
+        <div class="ativ-resumo-item ativ-res-yellow">
+          <strong>${pendentes.length}</strong> pendentes
+        </div>
+        <div class="ativ-resumo-item ativ-res-gray">
+          <strong>${todas.length}</strong> total
+        </div>`;
+    }
+
+    if (!todas.length) {
+      container.innerHTML = '<div class="empty-state"><p>Nenhuma atividade encontrada.</p></div>';
+      return;
+    }
+
+    // Agrupar por aluno
+    const porAluno = {};
+    todas.forEach(t => {
+      const id = t.aluno_id;
+      if (!porAluno[id]) porAluno[id] = { nome: t.aluno?.nome || '—', avatar: t.aluno?.avatar_url, tarefas: [] };
+      porAluno[id].tarefas.push(t);
+    });
+
+    container.innerHTML = Object.values(porAluno).map(grupo => {
+      const entg = grupo.tarefas.filter(t => t.concluido).length;
+      const pct  = grupo.tarefas.length > 0 ? Math.round((entg / grupo.tarefas.length) * 100) : 0;
+      return `
+        <div class="ativ-aluno-grupo">
+          <div class="ativ-aluno-header">
+            ${renderAvatar(grupo.nome, grupo.avatar, 'aluno-cell-avatar')}
+            <span class="ativ-aluno-nome">${escapeHtml(grupo.nome)}</span>
+            <span class="ativ-prog-label">${entg}/${grupo.tarefas.length} entregues (${pct}%)</span>
+            <div class="ativ-prog-bar"><div class="ativ-prog-fill" style="width:${pct}%"></div></div>
+          </div>
+          <div class="ativ-tarefas-lista">
+            ${grupo.tarefas.map(t => `
+              <div class="ativ-tarefa-item ${t.concluido ? 'entregue' : 'pendente'}">
+                <div class="ativ-tarefa-status">
+                  ${t.concluido
+                    ? `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg>`
+                    : `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>`}
+                </div>
+                <div class="ativ-tarefa-info">
+                  <span class="ativ-tarefa-nome">${escapeHtml(t.tarefa)}</span>
+                  <span class="ativ-tarefa-dia">${escapeHtml(t.dia_semana)}</span>
+                </div>
+                ${t.concluido && t.foto_url ? `
+                  <a href="${escapeHtml(t.foto_url)}" target="_blank" download class="btn btn-sm btn-outline ativ-btn-download" title="Baixar evidência">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                    Evidência
+                  </a>` : ''}
+              </div>`).join('')}
+          </div>
+        </div>`;
+    }).join('');
+  } catch (err) {
+    toast('Erro ao carregar atividades: ' + err.message, 'error');
+    container.innerHTML = '<div class="empty-state"><p>Erro ao carregar.</p></div>';
+  }
+}
+
+// ============================================================
+//  ATIVIDADES ANEXADAS — PROFESSOR ENVIA / ALUNO VISUALIZA
+// ============================================================
+
+async function popularSelectAlunosProfessor() {
+  const sel = document.getElementById('prof-ativ-aluno');
+  if (!sel || sel.options.length > 1) return;
+  const { data } = await db.from('usuarios').select('id, nome').eq('role', 'aluno').order('nome');
+  (data || []).forEach(a => {
+    const opt = document.createElement('option');
+    opt.value = a.id;
+    opt.textContent = a.nome;
+    sel.appendChild(opt);
+  });
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  const arquivoInput = document.getElementById('prof-ativ-arquivo');
+  if (arquivoInput) {
+    arquivoInput.addEventListener('change', (e) => {
+      const preview = document.getElementById('prof-ativ-preview');
+      const img     = document.getElementById('prof-ativ-img');
+      const file    = e.target.files?.[0];
+      if (file && file.type.startsWith('image/')) {
+        const reader = new FileReader();
+        reader.onload = ev => { img.src = ev.target.result; preview.classList.remove('hidden'); };
+        reader.readAsDataURL(file);
+      } else {
+        preview.classList.add('hidden');
+      }
+    });
+  }
+});
+
+async function enviarAtividadeProfessor() {
+  const alunoId   = document.getElementById('prof-ativ-aluno')?.value;
+  const titulo    = document.getElementById('prof-ativ-titulo')?.value.trim();
+  const descricao = document.getElementById('prof-ativ-descricao')?.value.trim();
+  const fileInput = document.getElementById('prof-ativ-arquivo');
+
+  if (!alunoId)  { toast('Selecione um aluno.', 'warning'); return; }
+  if (!titulo)   { toast('Informe o título da atividade.', 'warning'); return; }
+  if (!fileInput?.files?.length) { toast('Selecione um arquivo para enviar.', 'warning'); return; }
+
+  setLoading(true);
+  try {
+    const file     = fileInput.files[0];
+    const safeName = file.name.replace(/[^a-zA-Z0-9.\-_]/g, '');
+    const filePath = `atividades/${currentProfile.id}/${Date.now()}_${safeName}`;
+
+    const { error: uploadErr } = await db.storage.from('evidencias').upload(filePath, file);
+    if (uploadErr) throw new Error('Erro no upload: ' + uploadErr.message);
+
+    const { data: pubData } = db.storage.from('evidencias').getPublicUrl(filePath);
+    const fileUrl = pubData.publicUrl;
+
+    const { error } = await db.from('atividades_professor').insert({
+      professor_id: currentProfile.id,
+      aluno_id    : alunoId,
+      titulo,
+      descricao   : descricao || null,
+      arquivo_url : fileUrl,
+      created_at  : new Date().toISOString()
+    });
+    if (error) throw error;
+
+    toast('Atividade enviada com sucesso!', 'success');
+    document.getElementById('prof-ativ-titulo').value    = '';
+    document.getElementById('prof-ativ-descricao').value = '';
+    document.getElementById('prof-ativ-arquivo').value   = '';
+    document.getElementById('prof-ativ-preview').classList.add('hidden');
+    document.getElementById('prof-ativ-aluno').value     = '';
+    carregarAtividadesEnviadasProfessor();
+  } catch (err) {
+    toast('Erro ao enviar atividade: ' + err.message, 'error');
+  } finally {
+    setLoading(false);
+  }
+}
+
+async function carregarAtividadesEnviadasProfessor() {
+  const container = document.getElementById('prof-atividades-enviadas');
+  if (!container) return;
+  container.innerHTML = '<div class="table-loading">Carregando...</div>';
+  try {
+    const { data, error } = await db
+      .from('atividades_professor')
+      .select('*, aluno:aluno_id(nome)')
+      .eq('professor_id', currentProfile.id)
+      .order('created_at', { ascending: false });
+    if (error) throw error;
+
+    if (!data || data.length === 0) {
+      container.innerHTML = '<div class="empty-state"><p>Nenhuma atividade enviada ainda.</p></div>';
+      return;
+    }
+    container.innerHTML = data.map(a => renderAtividadeCard(a, true)).join('');
+  } catch (err) {
+    toast('Erro ao carregar atividades: ' + err.message, 'error');
+  }
+}
+
+async function carregarAtividadesAluno() {
+  const container = document.getElementById('aluno-atividades-container');
+  if (!container) return;
+  container.innerHTML = '<div class="table-loading">Carregando atividades...</div>';
+  try {
+    const { data, error } = await db
+      .from('atividades_professor')
+      .select('*, professor:professor_id(nome)')
+      .eq('aluno_id', currentProfile.id)
+      .order('created_at', { ascending: false });
+    if (error) throw error;
+
+    if (!data || data.length === 0) {
+      container.innerHTML = `<div class="empty-state">
+        <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+          <path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/>
+        </svg>
+        <p>Nenhuma atividade recebida ainda.</p>
+      </div>`;
+      return;
+    }
+    container.innerHTML = data.map(a => renderAtividadeCard(a, false)).join('');
+  } catch (err) {
+    toast('Erro ao carregar atividades: ' + err.message, 'error');
+  }
+}
+
+function renderAtividadeCard(a, isProfView) {
+  const dataFmt = formatarData(a.created_at);
+  const isImg   = a.arquivo_url && /\.(jpg|jpeg|png|gif|webp)(\?|$)/i.test(a.arquivo_url);
+  const remetente = isProfView
+    ? `Para: <strong>${escapeHtml(a.aluno?.nome || '—')}</strong>`
+    : `De: <strong>Prof. ${escapeHtml(a.professor?.nome || '—')}</strong>`;
+
+  return `
+    <div class="ativ-card">
+      <div class="ativ-card-header">
+        <div>
+          <div class="ativ-card-titulo">${escapeHtml(a.titulo)}</div>
+          <div class="ativ-card-meta">${remetente} &nbsp;·&nbsp; ${dataFmt}</div>
+          ${a.descricao ? `<div class="ativ-card-desc">${escapeHtml(a.descricao)}</div>` : ''}
+        </div>
+      </div>
+      ${a.arquivo_url ? `
+        <div class="ativ-card-arquivo">
+          ${isImg ? `
+            <img src="${escapeHtml(a.arquivo_url)}" alt="Atividade" class="ativ-img-preview"
+              onclick="window.open('${escapeHtml(a.arquivo_url)}','_blank')" />` : ''}
+          <a href="${escapeHtml(a.arquivo_url)}" target="_blank" download
+            class="btn btn-sm btn-outline ativ-btn-download">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+              <polyline points="7 10 12 15 17 10"/>
+              <line x1="12" y1="15" x2="12" y2="3"/>
+            </svg>
+            Baixar / Salvar no Dispositivo
+          </a>
+        </div>` : ''}
+    </div>`;
+}
+
+
 
 const SUPABASE_DASH_URL = 'https://xsljhzvutzffbpsaovcu.supabase.co/';
 const SUPABASE_DASH_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InhzbGpoenZ1dHpmZmJwc2FvdmN1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzA2NjAxNTMsImV4cCI6MjA4NjIzNjE1M30.vjOgpvmogdc_hLi3RzbbILzMUjT29o3hKEUoB5-ZbRw';
@@ -1419,7 +1725,7 @@ function inicializarProfessor() {
     item.addEventListener('click', () => professorGoTo(item.dataset.profSection));
   });
 
-  document.getElementById('professor-logout').addEventListener('click', fazerLogout);
+  document.getElementById('professor-back-login').addEventListener('click', fazerLogout);
 
   professorGoTo('proximas');
 }
@@ -1445,8 +1751,12 @@ function professorGoTo(section) {
   });
 
   switch (section) {
-    case 'proximas' : carregarAulasProfessor(true);  break;
-    case 'historico': carregarAulasProfessor(false); break;
+    case 'proximas'         : carregarAulasProfessor(true);           break;
+    case 'historico'        : carregarAulasProfessor(false);          break;
+    case 'enviar-atividade' :
+      popularSelectAlunosProfessor();
+      carregarAtividadesEnviadasProfessor();
+      break;
   }
 }
 
@@ -1573,9 +1883,10 @@ function alunoGoTo(section) {
   });
 
   switch (section) {
-    case 'meu-cronograma' : carregarCronogramaAluno(); break;
-    case 'minha-agenda'   : carregarAgendaAluno();     break;
-    case 'meu-financeiro' : carregarFinanceiroAluno(); break;
+    case 'meu-cronograma'      : carregarCronogramaAluno(); break;
+    case 'minha-agenda'        : carregarAgendaAluno();     break;
+    case 'meu-financeiro'      : carregarFinanceiroAluno(); break;
+    case 'atividades-anexadas' : carregarAtividadesAluno(); break;
   }
 }
 
