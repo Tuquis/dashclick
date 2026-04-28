@@ -186,20 +186,35 @@ document.getElementById('login-form').addEventListener('submit', async (e) => {
   const btnText    = btn.querySelector('.btn-text');
   const btnSpinner = btn.querySelector('.btn-spinner');
 
+  // Garante reset visual do botão em qualquer cenário
+  function resetBtn() {
+    btn.disabled = false;
+    btnText.classList.remove('hidden');
+    btnSpinner.classList.add('hidden');
+  }
+
   btn.disabled = true;
   btnText.classList.add('hidden');
   btnSpinner.classList.remove('hidden');
 
+  // Timeout de segurança: se a requisição travar por mais de 12s, reseta o botão
+  const loginTimeout = setTimeout(() => {
+    resetBtn();
+    toast('O login demorou muito. Verifique sua conexão e tente novamente.', 'error');
+  }, 12000);
+
   try {
     const { error } = await db.auth.signInWithPassword({ email, password: senha });
+    clearTimeout(loginTimeout);
     if (error) throw error;
     // onAuthStateChange cuida do redirecionamento
+    // Botão permanece desabilitado enquanto redireciona (resetApp ou carregarPerfil o libera via setLoading)
+    // Mas garantimos reset caso onAuthStateChange não dispare
+    setTimeout(resetBtn, 5000);
   } catch (err) {
+    clearTimeout(loginTimeout);
+    resetBtn();
     toast('Credenciais inválidas. Verifique e tente novamente.', 'error');
-  } finally {
-    btn.disabled = false;
-    btnText.classList.remove('hidden');
-    btnSpinner.classList.add('hidden');
   }
 });
 
@@ -949,11 +964,16 @@ async function salvarAgendamento(e) {
   if (isNaN(dataAula.getTime())) { toast('Data inválida.', 'warning'); return; }
 
   const linkRaw = document.getElementById('agendamento-link').value.trim();
+  // Adiciona https:// automaticamente se o usuário não informar protocolo
+  let linkNorm = linkRaw || null;
+  if (linkNorm && !/^https?:\/\//i.test(linkNorm)) {
+    linkNorm = 'https://' + linkNorm;
+  }
   const payload = {
     aluno_id    : alunoId,
     professor_id: professorId,
     data_aula   : dataAula.toISOString(),
-    link_meet   : linkRaw || null,
+    link_meet   : linkNorm,
     conteudo_programado: document.getElementById('agendamento-conteudo').value.trim() || null
   };
 

@@ -1781,6 +1781,7 @@ textarea {
     --sidebar-width: 256px;
   }
 
+  /* === ADMIN: Sidebar === */
   .sidebar {
     transform: translateX(-100%);
   }
@@ -1810,6 +1811,7 @@ textarea {
     padding: 16px;
   }
 
+  /* === ADMIN: KPI grid === */
   .kpi-grid {
     grid-template-columns: 1fr 1fr;
     gap: 10px;
@@ -1824,6 +1826,36 @@ textarea {
     font-size: 1.375rem;
   }
 
+  /* === ADMIN: Seção atividades – filtros empilhados === */
+  #section-atividades .section-actions > div[style] {
+    flex-direction: column !important;
+    align-items: stretch !important;
+    width: 100%;
+  }
+  #filtro-atividades-aluno,
+  #filtro-atividades-status {
+    min-width: unset !important;
+    width: 100% !important;
+  }
+
+  /* === ADMIN: Seção desempenho – filtros empilhados === */
+  #section-desempenho .section-actions > div[style] {
+    flex-direction: column !important;
+    align-items: stretch !important;
+    width: 100%;
+  }
+  #filtro-tempo {
+    min-width: unset !important;
+    width: 100% !important;
+  }
+
+  /* === ADMIN: Cronograma – select aluno full width === */
+  #section-cronograma .section-actions .field-group {
+    min-width: unset !important;
+    width: 100%;
+  }
+
+  /* === FORMS === */
   .form-row {
     grid-template-columns: 1fr;
   }
@@ -1841,17 +1873,42 @@ textarea {
     padding: 0 16px;
   }
 
+  /* === MODAIS: deslizam da base no mobile === */
   .modal-overlay {
-    padding: 16px;
+    padding: 0;
+    align-items: flex-end;
   }
 
+  .modal {
+    max-height: 92vh;
+    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+    width: 100%;
+    max-width: 100%;
+  }
+
+  .modal-sm {
+    max-width: 100%;
+    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  }
+
+  /* === ALUNO / PROFESSOR: Header === */
   .aluno-header {
-    padding: 0 16px;
-    gap: 12px;
+    padding: 0 12px;
+    gap: 8px;
+    height: auto;
+    min-height: 56px;
+    flex-wrap: nowrap;
   }
 
   .aluno-header-left .sidebar-logo-text {
     display: none;
+  }
+
+  /* Nav – ícones apenas, sem texto */
+  .aluno-nav {
+    flex: 1;
+    justify-content: center;
+    gap: 2px;
   }
 
   .aluno-nav-item span {
@@ -1862,38 +1919,146 @@ textarea {
     padding: 8px 10px;
   }
 
+  /* Lado direito: esconde nome do usuário, mantém avatar */
+  .aluno-user-info .user-name {
+    display: none;
+  }
+
+  .aluno-header-right {
+    gap: 6px;
+  }
+
+  /* Botão sair do professor: esconde texto, mantém ícone */
+  .btn-back-login span {
+    display: none;
+  }
+
+  .btn-back-login {
+    padding: 7px 10px;
+    gap: 0;
+  }
+
   .aluno-main {
     padding: 20px 16px;
   }
 
+  /* === Aula card: empilha no mobile === */
   .aula-card {
     flex-direction: column;
     align-items: flex-start;
+    gap: 12px;
+  }
+
+  .aula-date {
+    width: 100%;
+    height: auto;
+    flex-direction: row;
+    gap: 8px;
+    padding: 8px 14px;
+    border-radius: var(--radius-sm);
+    justify-content: flex-start;
+  }
+
+  .aula-day {
+    font-size: 1rem;
+  }
+
+  .aula-month {
+    margin-top: 0;
+  }
+
+  /* === PROFESSOR: card enviar atividade === */
+  #prof-section-enviar-atividade .card {
+    max-width: 100% !important;
+    padding: 18px !important;
+  }
+
+  /* === Cobrança card: wrap no mobile === */
+  .cobranca-card {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+
+  /* === Financeiro resumo: empilhado === */
+  .fin-summary {
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  /* === Dashboard grid === */
+  .dashboard-grid {
+    grid-template-columns: 1fr;
   }
 }
 
 @media (max-width: 480px) {
-  .kpi-grid {
-    grid-template-columns: 1fr;
-  }
-
+  /* === LOGIN === */
   .login-card {
-    padding: 28px 24px;
+    padding: 28px 20px;
     margin: 16px;
     width: auto;
   }
 
+  /* === ADMIN KPI: coluna única === */
+  .kpi-grid {
+    grid-template-columns: 1fr;
+  }
+
+  /* === MODAIS === */
   .modal {
     margin: 0;
     max-height: 95vh;
   }
-  
+
   .modal-header {
-    padding: 16px;
+    padding: 14px 16px;
   }
-  
+
   .modal-form {
-    padding: 16px;
+    padding: 14px 16px;
+  }
+
+  /* Botões de ação do modal empilhados */
+  .modal-actions {
+    flex-direction: column-reverse;
+    gap: 8px;
+  }
+
+  .modal-actions .btn {
+    width: 100%;
+    justify-content: center;
+  }
+
+  /* === TOPBAR === */
+  .topbar {
+    padding: 0 12px;
+  }
+
+  .page-title {
+    font-size: 1rem;
+  }
+
+  /* === TABELAS: padding menor === */
+  .data-table th,
+  .data-table td {
+    padding: 10px 10px;
+    font-size: 0.8125rem;
+  }
+
+  /* === ALUNO / PROF: nav item menor === */
+  .aluno-nav-item {
+    padding: 7px 8px;
+  }
+
+  /* === TOAST: ocupa largura da tela === */
+  .toast-container {
+    right: 12px;
+    left: 12px;
+  }
+
+  .toast {
+    min-width: unset;
+    max-width: 100%;
   }
 }
 
